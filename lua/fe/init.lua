@@ -1,12 +1,27 @@
 local M = {}
-local config = { executable = "fe" }
+local defaults = {
+  executable = "fe",
+  completion = true,
+  output = "notify",
+  project_files = { "fe.yml", ".fe.yaml" },
+}
+local config = vim.deepcopy(defaults)
 
 function M.setup(opts)
-  config = vim.tbl_extend("force", config, opts or {})
+  config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
+end
+
+function M.config()
+  return vim.deepcopy(config)
+end
+
+function M.complete()
+  if not config.completion then return {} end
+  return { "build", "check", "preflight", "package", "release" }
 end
 
 function M.run(args)
-  local root = vim.fs.root(0, { "fe.yml", ".fe.yaml" })
+  local root = vim.fs.root(0, config.project_files)
   if not root then
     vim.notify("Fe: no project configuration found", vim.log.levels.ERROR)
     return
