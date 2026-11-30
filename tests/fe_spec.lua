@@ -210,4 +210,18 @@ T["quickfix"]["ignores lines without a file location"] = function()
   MiniTest.expect.equality(items, {})
 end
 
+T["workflows"] = function()
+  local fe = require("fe")
+  fe.setup({ workflows = { verify = { { "build" }, { "check" } } } })
+  local original = fe.run
+  local seen = {}
+  fe.run = function(args, done)
+    table.insert(seen, args)
+    done(true)
+  end
+  fe.workflow("verify")
+  fe.run = original
+  MiniTest.expect.equality(seen, { { "build" }, { "check" } })
+end
+
 return T
