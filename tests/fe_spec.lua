@@ -210,7 +210,9 @@ T["quickfix"]["ignores lines without a file location"] = function()
   MiniTest.expect.equality(items, {})
 end
 
-T["workflows"] = function()
+T["workflows"] = MiniTest.new_set()
+
+T["workflows"]["runs steps in order"] = function()
   local fe = require("fe")
   fe.setup({ workflows = { verify = { { "build" }, { "check" } } } })
   local original = fe.run
@@ -222,6 +224,27 @@ T["workflows"] = function()
   fe.workflow("verify")
   fe.run = original
   MiniTest.expect.equality(seen, { { "build" }, { "check" } })
+end
+
+T["workflows"]["stops after a failed step"] = function()
+  local fe = require("fe")
+  fe.setup({ workflows = { verify = { { "build" }, { "check" } } } })
+  local original = fe.run
+  local seen = {}
+  fe.run = function(args, done)
+    table.insert(seen, args)
+    done(false)
+  end
+  fe.workflow("verify")
+  fe.run = original
+  MiniTest.expect.equality(seen, { { "build" } })
+end
+
+T["workflows"]["rejects invalid steps"] = function()
+  local fe = require("fe")
+  local ok = pcall(fe.setup, { workflows = { verify = { {} } } })
+  fe.setup({})
+  MiniTest.expect.equality(ok, false)
 end
 
 return T
