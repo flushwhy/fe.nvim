@@ -3,6 +3,11 @@
 ---@field completion boolean
 ---@field output "notify"|"buffer"
 ---@field project_files string[]
+---@field notifications Fe.Notifications
+
+---@class Fe.Notifications
+---@field enabled boolean
+---@field events table<string, boolean>
 
 ---@class Fe
 local M = {}
@@ -13,6 +18,17 @@ local defaults = {
   completion = true,
   output = "notify",
   project_files = { "fe.yml", ".fe.yaml" },
+  notifications = {
+    enabled = true,
+    events = {
+      build_started = false,
+      build_success = true,
+      build_failed = true,
+      check_complete = true,
+      command_success = false,
+      command_failed = true,
+    },
+  },
 }
 
 ---@type Fe.Config
@@ -32,6 +48,9 @@ function M.setup(opts)
   assert(type(config.executable) == "string" and config.executable ~= "", "fe.nvim: executable must be a non-empty string")
   assert(config.output == "notify" or config.output == "buffer", 'fe.nvim: output must be "notify" or "buffer"')
   assert(type(config.project_files) == "table", "fe.nvim: project_files must be a list of filenames")
+  assert(type(config.notifications) == "table", "fe.nvim: notifications must be a table")
+  assert(type(config.notifications.enabled) == "boolean", "fe.nvim: notifications.enabled must be a boolean")
+  assert(type(config.notifications.events) == "table", "fe.nvim: notifications.events must be a table")
 end
 
 ---@return Fe.Config
@@ -185,7 +204,49 @@ local function open_buffer(buf)
   vim.api.nvim_win_set_buf(0, buf)
 end
 
+---@param event string
+---@param message string
+---@param level integer
+local function notify_event(event, message, level)
+  local notifications = config.notifications
+  if not notifications.enabled or notifications.events[event] ~= true then
+    return
+  end
+
+  -- nvim-notify works automatically when it replaces vim.notify.
+  vim.notify(message, level, { title = "Fe", timeout = 3000 })
+end
+
 ---@param args string[]
+---@param result vim.SystemCompleted
+---@return string, string, integer
+function M.notification_for(args, result)
+  local command = args[1] or "command"
+  local succeeded = result.code == 0
+
+  if command == "build" then
+    if succeeded then
+      return "build_success", "Build completed successfully", vim.log.levels.INFO
+    end
+    return "build_failed", "Build failed (exit " .. tostring(result.code) .. ")", vim.log.levels.ERROR
+  end
+
+  if command == "check" then
+    local status = succeeded and "passed" or "failed"
+    local level = succeeded and vim.log.levels.INFO or vim.log.levels.ERROR
+    return "check_complete", "Fe checks " .. status .. " (exit " .. tostring(result.code) .. ")", level
+  end
+
+  if succeeded then
+    return "command_success", "Fe " .. command .. " completed", vim.log.levels.INFO
+  end
+  return "command_failed", "Fe " .. command .. " failed (exit " .. tostring(result.code) .. ")", vim.log.levels.ERROR
+end
+
+---@param args string[]
+---@param result vim.SystemCompleted
+---@param root? string
+function M.show_output---@param args string[]
 ---@param result vim.SystemCompleted
 ---@param root? string
 function M.show_output(args, result, root)
@@ -206,11 +267,13 @@ function M.show_output(args, result, root)
 
   if config.output == "buffer" then
     open_buffer(buf)
-  else
-    local status = result.code == 0 and "completed" or "failed"
-    local level = result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR
-    vim.notify(("Fe %s (exit %s). Full output: :FeOutput"):format(status, tostring(result.code)), level)
   end
+
+  local event, message, level = M.notification_for(args, result)
+  if config.output == "notify" then
+    message = message .. ". Full output: :FeOutput"
+  end
+  notify_event(event, message, level)
 end
 
 ---@param args string[]
@@ -224,6 +287,10 @@ function M.run(args)
   if vim.fn.executable(config.executable) ~= 1 then
     vim.notify("Fe: executable not found: " .. config.executable, vim.log.levels.ERROR)
     return
+  end
+
+  if args[1] == "build" then
+    notify_event("build_started", "Build started", vim.log.levels.INFO)
   end
 
   local argv = { config.executable }
