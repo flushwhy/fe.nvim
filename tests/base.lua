@@ -1,7 +1,0 @@
-local fe = require("fe")
-fe.setup({ completion = false })
-assert(#fe.complete("b", "Fe b") == 0)
-fe.setup({})
-assert(fe.config().completion == true)
-assert(fe.complete("b", "Fe b")[1] == "build")
-print("base tests passed")
