@@ -1,13 +1,89 @@
 # fe.nvim
 
-Neovim integration for the `fe` CLI. Fe owns project configuration and execution; this plugin only forwards commands.
+A small Neovim interface for the [Fe](https://github.com/flushwhy/fe) CLI.
+
+Fe remains responsible for project configuration, build steps, checks, packaging, and releases. This plugin discovers the project configuration and forwards your command-line arguments to Fe directly — it does not introduce another project format or execution layer.
+
+Requires **Neovim 0.10+** and the **Fe CLI** on your `PATH`.
 
 ## Setup
 
+Install with your plugin manager. For example, with lazy.nvim:
+
 ```lua
-require('fe').setup({ executable = 'fe' })
+{
+  "flushwhy/fe.nvim",
+  opts = {},
+}
 ```
 
-Use `:Fe build`, `:Fe check`, or `:Fe preflight`. Arguments are forwarded without a shell. Requires Neovim 0.10+ and Fe on PATH.
+Or configure it directly:
 
-Template: https://github.com/greggh/neovim-plugin-template
+```lua
+require("fe").setup({
+  executable = "fe",
+})
+```
+
+All options are optional. The defaults work when Fe is available on your `PATH`.
+
+## Commands
+
+Run Fe commands from a project containing a recognized Fe configuration file:
+
+```vim
+:Fe build
+:Fe check
+:Fe preflight
+:Fe package
+:Fe release
+```
+
+Additional arguments are passed through to Fe as separate arguments. The plugin does not invoke a shell.
+
+## Configuration
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `executable` | `"fe"` | Fe executable or path to it |
+| `completion` | `true` | Complete known Fe commands |
+| `output` | `"notify"` | Show output using `"notify"` or `"buffer"` |
+| `project_files` | `{ "fe.yml", ".fe.yaml" }` | Files used to locate the project root |
+
+Example:
+
+```lua
+require("fe").setup({
+  executable = "/path/to/fe",
+  output = "buffer",
+  project_files = { "fe.yml", "custom-fe.yml" },
+})
+```
+
+Options you omit keep their defaults. Supplying `project_files` replaces the default list.
+
+## Development
+
+The project uses the same lightweight workflow as [customrss.nvim](https://github.com/flushwhy/customrss.nvim).
+
+| Command | Description |
+|---------|-------------|
+| `make test` | Run the test suite |
+| `make test-one MODULE=fe` | Run `tests/fe_spec.lua` |
+| `make lint` | Check Lua formatting with StyLua |
+| `make format` | Format Lua files |
+| `make typecheck` | Run lua-language-server diagnostics |
+| `make check` | Run lint, typecheck, and tests |
+
+Tests use [mini.test](https://github.com/echasnovski/mini.test), bootstrapped through [lazy.minit](https://github.com/folke/lazy.nvim). The first test run downloads the test dependencies into the ignored `.tests/` directory.
+
+### Requirements
+
+- Neovim 0.10+
+- [StyLua](https://github.com/JohnnyMorganz/StyLua) for formatting
+- [lua-language-server](https://github.com/LuaLS/lua-language-server) for type checking
+- Network access on the first test run to bootstrap lazy.nvim and mini.test
+
+## License
+
+MIT
