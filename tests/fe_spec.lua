@@ -58,4 +58,87 @@ T["completion"]["can be disabled"] = function()
   fe.setup({})
 end
 
+
+T["output"] = MiniTest.new_set()
+
+T["output"]["formats stdout and stderr with the command and exit status"] = function()
+  local fe = require("fe")
+  local lines = fe.format_output({ "build", "--verbose" }, {
+    code = 1,
+    stdout = "building",
+    stderr = "failed",
+  })
+
+  MiniTest.expect.equality(lines, {
+    "$ fe build --verbose",
+    "Exit code: 1",
+    "",
+    "[stdout]",
+    "building",
+    "",
+    "[stderr]",
+    "failed",
+  })
+end
+
+T["output"]["formats empty output without creating an empty section"] = function()
+  local fe = require("fe")
+  local lines = fe.format_output({ "check" }, {
+    code = 0,
+    stdout = "",
+    stderr = "",
+  })
+
+  MiniTest.expect.equality(lines, {
+    "$ fe check",
+    "Exit code: 0",
+    "",
+    "Fe finished with no output.",
+  })
+end
+
+T["quickfix"] = MiniTest.new_set()
+
+T["quickfix"]["parses file line and column diagnostics"] = function()
+  local fe = require("fe")
+  local items = fe.parse_quickfix({
+    "src/main.lua:12:4: attempt to call a nil value",
+  })
+
+  MiniTest.expect.equality(items, {
+    {
+      filename = "src/main.lua",
+      lnum = 12,
+      col = 4,
+      text = "attempt to call a nil value",
+    },
+  })
+end
+
+T["quickfix"]["parses file line diagnostics without a column"] = function()
+  local fe = require("fe")
+  local items = fe.parse_quickfix({
+    "src/main.lua:12: build failed",
+  })
+
+  MiniTest.expect.equality(items, {
+    {
+      filename = "src/main.lua",
+      lnum = 12,
+      col = 1,
+      text = "build failed",
+    },
+  })
+end
+
+T["quickfix"]["ignores lines without a file location"] = function()
+  local fe = require("fe")
+  local items = fe.parse_quickfix({
+    "Building project...",
+    "error: something went wrong",
+  })
+
+  MiniTest.expect.equality(items, {})
+end
+
 return T
