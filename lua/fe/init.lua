@@ -28,11 +28,21 @@ function M.setup(opts)
   if opts and opts.project_files then
     config.project_files = vim.deepcopy(opts.project_files)
   end
+
+  assert(type(config.executable) == "string" and config.executable ~= "", "fe.nvim: executable must be a non-empty string")
+  assert(config.output == "notify" or config.output == "buffer", 'fe.nvim: output must be "notify" or "buffer"')
+  assert(type(config.project_files) == "table", "fe.nvim: project_files must be a list of filenames")
 end
 
 ---@return Fe.Config
 function M.config()
   return vim.deepcopy(config)
+end
+
+---@param bufnr? integer
+---@return string?
+function M.project_root(bufnr)
+  return vim.fs.root(bufnr or 0, config.project_files)
 end
 
 ---@param lead string
@@ -61,8 +71,9 @@ end
 ---@param result vim.SystemCompleted
 ---@return string[]
 function M.format_output(args, result)
+  local command = vim.list_extend({ config.executable }, vim.deepcopy(args))
   local lines = {
-    "$ " .. table.concat(vim.list_extend({ config.executable }, args), " "),
+    "$ " .. table.concat(command, " "),
     "Exit code: " .. tostring(result.code or "unknown"),
     "",
   }
@@ -117,21 +128,22 @@ function M.parse_quickfix(lines)
 end
 
 ---@param lines string[]
+---@param title string
+---@param root? string
 local function set_quickfix(lines, title, root)
   local items = M.parse_quickfix(lines)
 
-  if #items > 0 then
-    for _, item in ipairs(items) do
-      if root and not vim.fs.is_absolute(item.filename) then
-        item.filename = vim.fs.joinpath(root, item.filename)
-      end
+  for _, item in ipairs(items) do
+    if root and not vim.fs.is_absolute(item.filename) then
+      item.filename = vim.fs.joinpath(root, item.filename)
     end
-
-    vim.fn.setqflist({}, "r", {
-      title = title,
-      items = items,
-    })
   end
+
+  -- Always replace the list so diagnostics from an older run cannot linger.
+  vim.fn.setqflist({}, "r", {
+    title = title,
+    items = items,
+  })
 end
 
 ---@return integer
@@ -152,8 +164,25 @@ local function get_output_buffer()
   vim.bo[output_buf].bufhidden = "hide"
   vim.bo[output_buf].swapfile = false
   vim.bo[output_buf].filetype = "feoutput"
+  vim.api.nvim_buf_set_lines(output_buf, 0, -1, false, {
+    "No Fe output yet.",
+    "Run :Fe build (or another Fe command) to get started.",
+  })
 
   return output_buf
+end
+
+---@param buf integer
+local function open_buffer(buf)
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    if vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_set_current_win(win)
+      return
+    end
+  end
+
+  vim.cmd("botright split")
+  vim.api.nvim_win_set_buf(0, buf)
 end
 
 ---@param args string[]
@@ -161,30 +190,32 @@ end
 ---@param root? string
 function M.show_output(args, result, root)
   local lines = M.format_output(args, result)
+  local buf = get_output_buffer()
 
-  if config.output == "buffer" then
-    local buf = get_output_buffer()
-    vim.bo[buf].modifiable = true
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.bo[buf].modifiable = false
-    vim.cmd("botright split")
-    vim.api.nvim_win_set_buf(0, buf)
-  else
-    local message = table.concat(lines, "\n")
-    vim.notify(message, result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
-  end
+  vim.bo[buf].modifiable = true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
 
+  local title = "Fe " .. table.concat(args, " ")
   local diagnostic_lines = vim.split(
     (result.stdout or "") .. "\n" .. (result.stderr or ""),
     "\n",
     { plain = true }
   )
-  set_quickfix(diagnostic_lines, "Fe " .. table.concat(args, " "), root)
+  set_quickfix(diagnostic_lines, title, root)
+
+  if config.output == "buffer" then
+    open_buffer(buf)
+  else
+    local status = result.code == 0 and "completed" or "failed"
+    local level = result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR
+    vim.notify(("Fe %s (exit %s). Full output: :FeOutput"):format(status, tostring(result.code)), level)
+  end
 end
 
 ---@param args string[]
 function M.run(args)
-  local root = vim.fs.root(0, config.project_files)
+  local root = M.project_root()
   if not root then
     vim.notify("Fe: no project configuration found", vim.log.levels.ERROR)
     return
@@ -198,21 +229,33 @@ function M.run(args)
   local argv = { config.executable }
   vim.list_extend(argv, args)
 
-  vim.system(argv, { cwd = root, text = true }, function(result)
+  local ok, err = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
       M.show_output(args, result, root)
     end)
   end)
+
+  if not ok then
+    vim.notify("Fe: could not start process: " .. tostring(err), vim.log.levels.ERROR)
+  end
 end
 
 function M.open_output()
-  local buf = get_output_buffer()
-  vim.cmd("botright split")
-  vim.api.nvim_win_set_buf(0, buf)
+  open_buffer(get_output_buffer())
 end
 
 function M.open_quickfix()
   vim.cmd("copen")
+end
+
+function M.info()
+  local root = M.project_root()
+  local executable = vim.fn.executable(config.executable) == 1 and "available" or "not found"
+
+  vim.notify(table.concat({
+    "Fe project: " .. (root or "not found"),
+    "Fe executable: " .. config.executable .. " (" .. executable .. ")",
+  }, "\n"), root and executable == "available" and vim.log.levels.INFO or vim.log.levels.WARN)
 end
 
 return M
