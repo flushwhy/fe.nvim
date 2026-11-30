@@ -67,6 +67,7 @@ Diagnostic lines in `file:line:column: message` or `file:line: message` format a
 | `completion` | `true` | Complete known Fe commands |
 | `output` | `"notify"` | Show a notification or open the output buffer |
 | `project_files` | `{ "fe.yml", ".fe.yaml" }` | Files used to locate the project root |
+| `commands` | `{}` | Register additional named Fe command shortcuts |
 | `notifications.enabled` | `true` | Enable Fe notifications |
 | `notifications.events` | see below | Choose which events produce notifications |
 
@@ -109,6 +110,30 @@ require("fe").setup({
 
 Unspecified event preferences keep their defaults. Set `notifications.enabled = false` to turn all Fe notifications off. No notification plugin is required; if you already use `nvim-notify`, Fe uses it through `vim.notify` automatically.
 
+
+
+## Custom commands
+
+You can add shortcuts for Fe commands without changing the plugin. Define them in `setup()`:
+
+```lua
+require("fe").setup({
+  commands = {
+    docs = { "check", "--docs" },
+    release_preview = { "release", "--dry-run" },
+  },
+})
+```
+
+This creates `:FeDocs` and `:FeReleasePreview`. Any arguments you pass after the shortcut are appended to its preset arguments, so `:FeDocs --strict` runs `fe check --docs --strict`.
+
+You can also register a shortcut later:
+
+```lua
+require("fe").register_command("docs", { "check", "--docs" })
+```
+
+Names must start with a letter and contain only letters, numbers, or underscores. Built-in names such as `build`, `check`, and `release` are reserved. Custom shortcuts are just argument presets: Fe still owns the actual command behavior.
 
 ## Development
 
