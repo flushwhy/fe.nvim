@@ -1,4 +1,4 @@
-.PHONY: test test-one lint format typecheck check clean
+.PHONY: test test-one lint format typecheck check dev clean
 
 test:
 	nvim -l tests/minit.lua --minitest
@@ -7,10 +7,10 @@ test-one:
 	nvim -l tests/minit.lua --minitest tests/$(MODULE)_spec.lua
 
 lint:
-	stylua --check lua/ plugin/ tests/
+	stylua --check lua/ plugin/ tests/ repro/
 
 format:
-	stylua lua/ plugin/ tests/
+	stylua lua/ plugin/ tests/ repro/
 
 typecheck:
 	@export TMPFILE="$$(mktemp)" && \
@@ -22,5 +22,9 @@ typecheck:
 
 check: lint typecheck test
 
+dev:
+	nvim -u repro/repro.lua
+
 clean:
+	find . -type d -name '.repro' -exec rm -rf {} +
 	find . -type d -name '.tests' -exec rm -rf {} +
