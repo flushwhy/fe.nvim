@@ -35,6 +35,7 @@ jobs:
             test -f .github/workflows/ci.yml
             test -f tests/minit.lua
             test -f tests/fe_spec.lua
+            test -f repro/repro.lua
 
 workflows:
   test:
