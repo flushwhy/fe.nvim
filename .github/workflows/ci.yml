@@ -1,12 +1,21 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        neovim: ['v0.10.4', 'stable']
     steps:
       - uses: actions/checkout@v4
       - uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
-          version: v0.10.0
-      - run: nvim --headless -u NONE --cmd 'set runtimepath+=.' -l tests/minimal.lua
+          version: ${{ matrix.neovim }}
+      - name: Test
+        run: |
+          for test in tests/*.lua; do
+            nvim --headless -u NONE --cmd "set rtp+=$PWD" -l "$test"
+          done

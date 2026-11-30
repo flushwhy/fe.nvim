@@ -1,0 +1,35 @@
+version: 2.1
+
+jobs:
+  neovim-tests:
+    machine: true
+    resource_class: flushwhy/linuxcan
+    steps:
+      - checkout
+      - run:
+          name: Verify Neovim and run tests
+          command: |
+            set -euo pipefail
+            nvim --version
+            for test in tests/*.lua; do
+              nvim --headless -u NONE --cmd "set rtp+=$PWD" -l "$test"
+            done
+  config-check:
+    machine: true
+    resource_class: flushwhy/normals
+    steps:
+      - checkout
+      - run:
+          name: Check test files
+          command: |
+            set -euo pipefail
+            test -f .github/workflows/ci.yml
+            test -f tests/base.lua
+
+workflows:
+  test:
+    jobs:
+      - config-check
+      - neovim-tests:
+          requires:
+            - config-check
