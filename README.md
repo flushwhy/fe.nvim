@@ -54,6 +54,7 @@ Both forms accept additional arguments, which are passed to Fe as separate argum
 - `:Fe` or `:FeInfo` shows the detected project root and whether the Fe executable is available.
 - `:FeOutput` opens the latest command output.
 - `:FeQuickfix` opens diagnostics from the latest command in the quickfix window.
+- `:FeWorkflow <name>` runs a configured sequence of Fe commands.
 
 Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. Notifications are configurable and use Neovim’s native `vim.notify` (so they also work with `nvim-notify` when it replaces `vim.notify`). Set `output = "buffer"` to open the output buffer automatically after each run; notification preferences are independent of output display.
 
@@ -68,6 +69,7 @@ Diagnostic lines in `file:line:column: message` or `file:line: message` format a
 | `output` | `"notify"` | Show a notification or open the output buffer |
 | `project_files` | `{ "fe.yml", ".fe.yaml" }` | Files used to locate the project root |
 | `commands` | `{}` | Register additional named Fe command shortcuts |
+| `workflows` | `{}` | Register named sequences of Fe commands |
 | `notifications.enabled` | `true` | Enable Fe notifications |
 | `notifications.events` | see below | Choose which events produce notifications |
 
@@ -134,6 +136,27 @@ require("fe").register_command("docs", { "check", "--docs" })
 ```
 
 Names must start with a letter and contain only letters, numbers, or underscores. Built-in names such as `build`, `check`, and `release` are reserved. Custom shortcuts are just argument presets: Fe still owns the actual command behavior.
+
+## Workflows
+
+Workflows run Fe commands in order and stop when a command fails:
+
+```lua
+require("fe").setup({
+  workflows = {
+    verify = {
+      { "build" },
+      { "check" },
+    },
+    release_preview = {
+      { "preflight" },
+      { "package", "--dry-run" },
+    },
+  },
+})
+```
+
+Run one with `:FeWorkflow verify`. Workflow steps use the same argument format as `:Fe`; Fe remains responsible for each command's behavior.
 
 ## Development
 
