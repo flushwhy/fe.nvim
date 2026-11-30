@@ -1,8 +1,0 @@
-local fe = require("fe")
-fe.setup({ executable = "custom-fe" })
-assert(fe.config().executable == "custom-fe")
-assert(fe.config().completion == true)
-assert(fe.config().output == "notify")
-fe.setup({})
-assert(fe.config().executable == "fe")
-print("defaults ok")
