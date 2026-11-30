@@ -251,6 +251,12 @@ function M.parse_quickfix(lines)
   return items
 end
 
+---@param path string
+---@return boolean
+local function is_absolute_path(path)
+  return path:match("^[/\\]") ~= nil or path:match("^%a:[/\\]") ~= nil
+end
+
 ---@param lines string[]
 ---@param title string
 ---@param root? string
@@ -258,7 +264,7 @@ local function set_quickfix(lines, title, root)
   local items = M.parse_quickfix(lines)
 
   for _, item in ipairs(items) do
-    if root and not vim.fs.is_absolute(item.filename) then
+    if root and not is_absolute_path(item.filename) then
       item.filename = vim.fs.joinpath(root, item.filename)
     end
   end
