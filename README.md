@@ -74,6 +74,8 @@ The project uses the same lightweight workflow as [customrss.nvim](https://githu
 | `make format` | Format Lua files |
 | `make typecheck` | Run lua-language-server diagnostics |
 | `make check` | Run lint, typecheck, and tests |
+| `make dev` | Start a clean reproduction environment |
+| `make clean` | Remove local test and repro data |
 
 Tests use [mini.test](https://github.com/echasnovski/mini.test), bootstrapped through [lazy.minit](https://github.com/folke/lazy.nvim). The first test run downloads the test dependencies into the ignored `.tests/` directory.
 
