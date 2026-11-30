@@ -55,7 +55,7 @@ Both forms accept additional arguments, which are passed to Fe as separate argum
 - `:FeOutput` opens the latest command output.
 - `:FeQuickfix` opens diagnostics from the latest command in the quickfix window.
 
-Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. By default, a short notification reports success or failure; set `output = "buffer"` to open the output buffer automatically after each run.
+Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. Notifications are configurable and use Neovim’s native `vim.notify` (so they also work with `nvim-notify` when it replaces `vim.notify`). Set `output = "buffer"` to open the output buffer automatically after each run; notification preferences are independent of output display.
 
 Diagnostic lines in `file:line:column: message` or `file:line: message` format are added to Neovim's quickfix list. Relative paths are resolved from the detected Fe project root. Each run replaces the previous Fe quickfix entries, including when the new run has no diagnostics.
 
@@ -67,6 +67,8 @@ Diagnostic lines in `file:line:column: message` or `file:line: message` format a
 | `completion` | `true` | Complete known Fe commands |
 | `output` | `"notify"` | Show a notification or open the output buffer |
 | `project_files` | `{ "fe.yml", ".fe.yaml" }` | Files used to locate the project root |
+| `notifications.enabled` | `true` | Enable Fe notifications |
+| `notifications.events` | see below | Choose which events produce notifications |
 
 Example:
 
@@ -79,6 +81,34 @@ require("fe").setup({
 ```
 
 Options you omit keep their defaults. Supplying `project_files` replaces the default list.
+
+Notification events default to:
+
+| Event | Default | Description |
+|-------|---------|-------------|
+| `build_started` | `false` | A build has started |
+| `build_success` | `true` | A build completed successfully |
+| `build_failed` | `true` | A build failed |
+| `check_complete` | `true` | A check finished, whether it passed or failed |
+| `command_success` | `false` | Another Fe command succeeded |
+| `command_failed` | `true` | Another Fe command failed |
+
+For example, to enable a notification when a build starts and keep failures visible:
+
+```lua
+require("fe").setup({
+  notifications = {
+    events = {
+      build_started = true,
+      build_success = true,
+      build_failed = true,
+    },
+  },
+})
+```
+
+Unspecified event preferences keep their defaults. Set `notifications.enabled = false` to turn all Fe notifications off. No notification plugin is required; if you already use `nvim-notify`, Fe uses it through `vim.notify` automatically.
+
 
 ## Development
 
