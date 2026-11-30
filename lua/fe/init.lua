@@ -246,9 +246,6 @@ end
 ---@param args string[]
 ---@param result vim.SystemCompleted
 ---@param root? string
-function M.show_output---@param args string[]
----@param result vim.SystemCompleted
----@param root? string
 function M.show_output(args, result, root)
   local lines = M.format_output(args, result)
   local buf = get_output_buffer()
