@@ -4,6 +4,7 @@
 ---@field output "notify"|"buffer"
 ---@field project_files string[]
 ---@field notifications Fe.Notifications
+---@field commands table<string, string[]>
 
 ---@class Fe.Notifications
 ---@field enabled boolean
@@ -18,6 +19,7 @@ local defaults = {
   completion = true,
   output = "notify",
   project_files = { "fe.yml", ".fe.yaml" },
+  commands = {},
   notifications = {
     enabled = true,
     events = {
@@ -35,6 +37,72 @@ local defaults = {
 local config = vim.deepcopy(defaults)
 
 local output_buf ---@type integer?
+local custom_commands = {}
+
+
+---@param name string
+---@return string
+function M.custom_command_name(name)
+  local parts = vim.split(name, "_", { plain = true, trimempty = true })
+  for index, part in ipairs(parts) do
+    parts[index] = part:sub(1, 1):upper() .. part:sub(2)
+  end
+  return "Fe" .. table.concat(parts)
+end
+
+---@return table<string, string[]>
+function M.custom_commands()
+  return vim.deepcopy(custom_commands)
+end
+
+---@param name string
+---@param args string[]
+function M.register_command(name, args)
+  assert(type(name) == "string" and name:match("^[%a][%w_]*$"), "fe.nvim: custom command names must start with a letter and contain only letters, numbers, or underscores")
+  assert(type(args) == "table", "fe.nvim: custom command arguments must be a list of strings")
+
+  for _, arg in ipairs(args) do
+    assert(type(arg) == "string", "fe.nvim: custom command arguments must contain only strings")
+  end
+
+  local reserved = {
+    build = true,
+    check = true,
+    preflight = true,
+    package = true,
+    release = true,
+    info = true,
+    output = true,
+    quickfix = true,
+  }
+  assert(not reserved[name:lower()], "fe.nvim: custom command name is reserved: " .. name)
+
+  local command = M.custom_command_name(name)
+  assert(not vim.api.nvim_get_commands({})[command], "fe.nvim: command already exists: " .. command)
+
+  custom_commands[name] = vim.deepcopy(args)
+  vim.api.nvim_create_user_command(command, function(opts)
+    local command_args = vim.deepcopy(custom_commands[name])
+    vim.list_extend(command_args, opts.fargs)
+    M.run(command_args)
+  end, {
+    nargs = "*",
+    desc = "Run custom Fe command: " .. name,
+  })
+end
+
+local function register_configured_commands(commands)
+  assert(type(commands) == "table", "fe.nvim: commands must be a table")
+
+  for name, args in pairs(commands) do
+    if custom_commands[name] then
+      local command = M.custom_command_name(name)
+      pcall(vim.api.nvim_del_user_command, command)
+      custom_commands[name] = nil
+    end
+    M.register_command(name, args)
+  end
+end
 
 ---@param opts? table<string, any>
 function M.setup(opts)
@@ -51,6 +119,9 @@ function M.setup(opts)
   assert(type(config.notifications) == "table", "fe.nvim: notifications must be a table")
   assert(type(config.notifications.enabled) == "boolean", "fe.nvim: notifications.enabled must be a boolean")
   assert(type(config.notifications.events) == "table", "fe.nvim: notifications.events must be a table")
+  if opts and opts.commands then
+    register_configured_commands(opts.commands)
+  end
 end
 
 ---@return Fe.Config
