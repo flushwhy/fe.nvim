@@ -240,11 +240,13 @@ T["workflows"]["stops after a failed step"] = function()
   MiniTest.expect.equality(seen, { { "build" } })
 end
 
-T["workflows"]["rejects invalid steps"] = function()
+T["workflows"]["rejects empty steps and non-string arguments"] = function()
   local fe = require("fe")
-  local ok = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local empty_step = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local invalid_argument = pcall(fe.setup, { workflows = { verify = { { "build", 42 } } } })
   fe.setup({})
-  MiniTest.expect.equality(ok, false)
+  MiniTest.expect.equality(empty_step, false)
+  MiniTest.expect.equality(invalid_argument, false)
 end
 
 return T
