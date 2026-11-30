@@ -51,10 +51,13 @@ Shortcuts are also available:
 
 Both forms accept additional arguments, which are passed to Fe as separate arguments. The plugin does not invoke a shell.
 
-Fe runs asynchronously. Output is shown using the configured output mode, and diagnostic lines in `file:line:column: message` or `file:line: message` format are added to Neovim's quickfix list.
+- `:Fe` or `:FeInfo` shows the detected project root and whether the Fe executable is available.
+- `:FeOutput` opens the latest command output.
+- `:FeQuickfix` opens diagnostics from the latest command in the quickfix window.
 
-- `:FeOutput` opens the latest output buffer.
-- `:FeQuickfix` opens the quickfix window.
+Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. By default, a short notification reports success or failure; set `output = "buffer"` to open the output buffer automatically after each run.
+
+Diagnostic lines in `file:line:column: message` or `file:line: message` format are added to Neovim's quickfix list. Relative paths are resolved from the detected Fe project root. Each run replaces the previous Fe quickfix entries, including when the new run has no diagnostics.
 
 ## Configuration
 
@@ -62,7 +65,7 @@ Fe runs asynchronously. Output is shown using the configured output mode, and di
 |--------|---------|-------------|
 | `executable` | `"fe"` | Fe executable or path to it |
 | `completion` | `true` | Complete known Fe commands |
-| `output` | `"notify"` | Show output using `"notify"` or `"buffer"` |
+| `output` | `"notify"` | Show a notification or open the output buffer |
 | `project_files` | `{ "fe.yml", ".fe.yaml" }` | Files used to locate the project root |
 
 Example:
