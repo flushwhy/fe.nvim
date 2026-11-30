@@ -9,6 +9,10 @@ local config = vim.deepcopy(defaults)
 
 function M.setup(opts)
   config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
+  -- Lists replace defaults rather than merging by numeric index.
+  if opts and opts.project_files then
+    config.project_files = vim.deepcopy(opts.project_files)
+  end
 end
 
 function M.config()
