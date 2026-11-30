@@ -19,11 +19,7 @@ jobs:
             tar -xzf "$tools_dir/nvim.tar.gz" -C "$tools_dir"
             export PATH="$tools_dir/nvim-linux-x86_64/bin:$PATH"
             nvim --version
-            if ! command -v make >/dev/null 2>&1; then
-              sudo apt-get update
-              sudo apt-get install --yes make
-            fi
-            make test
+            nvim -l tests/minit.lua --minitest
 
   config-check:
     machine: true
