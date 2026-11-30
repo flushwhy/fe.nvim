@@ -39,7 +39,22 @@ Run Fe commands from a project containing a recognized Fe configuration file:
 :Fe release
 ```
 
-Additional arguments are passed through to Fe as separate arguments. The plugin does not invoke a shell.
+Shortcuts are also available:
+
+```vim
+:FeBuild
+:FeCheck
+:FePreflight
+:FePackage
+:FeRelease
+```
+
+Both forms accept additional arguments, which are passed to Fe as separate arguments. The plugin does not invoke a shell.
+
+Fe runs asynchronously. Output is shown using the configured output mode, and diagnostic lines in `file:line:column: message` or `file:line: message` format are added to Neovim's quickfix list.
+
+- `:FeOutput` opens the latest output buffer.
+- `:FeQuickfix` opens the quickfix window.
 
 ## Configuration
 
