@@ -335,7 +335,6 @@ end
 ---@param result vim.SystemCompleted
 ---@param root? string
 function M.show_output(args, result, root)
-      if done then done(result.code == 0) end
   local lines = M.format_output(args, result)
   local buf = get_output_buffer()
 
@@ -387,6 +386,7 @@ function M.run(args, done)
   local ok, err = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
       M.show_output(args, result, root)
+      if done then done(result.code == 0) end
     end)
   end)
 
