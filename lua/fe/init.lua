@@ -91,7 +91,7 @@ function M.format_output(args, result)
 end
 
 ---@param lines string[]
----@return vim.quickfix.entry[]
+---@return table[]
 function M.parse_quickfix(lines)
   local items = {}
 
@@ -117,9 +117,16 @@ function M.parse_quickfix(lines)
 end
 
 ---@param lines string[]
-local function set_quickfix(lines, title)
+local function set_quickfix(lines, title, root)
   local items = M.parse_quickfix(lines)
+
   if #items > 0 then
+    for _, item in ipairs(items) do
+      if root and not vim.fs.is_absolute(item.filename) then
+        item.filename = vim.fs.joinpath(root, item.filename)
+      end
+    end
+
     vim.fn.setqflist({}, "r", {
       title = title,
       items = items,
@@ -151,7 +158,8 @@ end
 
 ---@param args string[]
 ---@param result vim.SystemCompleted
-function M.show_output(args, result)
+---@param root? string
+function M.show_output(args, result, root)
   local lines = M.format_output(args, result)
 
   if config.output == "buffer" then
@@ -171,7 +179,7 @@ function M.show_output(args, result)
     "\n",
     { plain = true }
   )
-  set_quickfix(diagnostic_lines, "Fe " .. table.concat(args, " "))
+  set_quickfix(diagnostic_lines, "Fe " .. table.concat(args, " "), root)
 end
 
 ---@param args string[]
@@ -192,7 +200,7 @@ function M.run(args)
 
   vim.system(argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
-      M.show_output(args, result)
+      M.show_output(args, result, root)
     end)
   end)
 end
