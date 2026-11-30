@@ -106,6 +106,22 @@ local function register_configured_commands(commands)
   end
 end
 
+local function validate_workflows(workflows)
+  assert(type(workflows) == "table", "fe.nvim: workflows must be a table")
+
+  for name, steps in pairs(workflows) do
+    assert(type(name) == "string" and name ~= "", "fe.nvim: workflow names must be non-empty strings")
+    assert(type(steps) == "table", "fe.nvim: workflow steps must be a list")
+
+    for _, args in ipairs(steps) do
+      assert(type(args) == "table" and #args > 0, "fe.nvim: workflow steps must be non-empty argument lists")
+      for _, arg in ipairs(args) do
+        assert(type(arg) == "string", "fe.nvim: workflow arguments must be strings")
+      end
+    end
+  end
+end
+
 ---@param opts? table<string, any>
 function M.setup(opts)
   config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
@@ -121,12 +137,13 @@ function M.setup(opts)
   assert(type(config.notifications) == "table", "fe.nvim: notifications must be a table")
   assert(type(config.notifications.enabled) == "boolean", "fe.nvim: notifications.enabled must be a boolean")
   assert(type(config.notifications.events) == "table", "fe.nvim: notifications.events must be a table")
+  validate_workflows(config.workflows)
   if opts and opts.commands then
     register_configured_commands(opts.commands)
   end
 end
 
----@return Fe.Config
+---@param name string
 function M.workflow(name)
   local steps = config.workflows[name]
   if not steps then
@@ -234,6 +251,12 @@ function M.parse_quickfix(lines)
   return items
 end
 
+---@param path string
+---@return boolean
+local function is_absolute_path(path)
+  return path:match("^[/\\]") ~= nil or path:match("^%a:[/\\]") ~= nil
+end
+
 ---@param lines string[]
 ---@param title string
 ---@param root? string
@@ -241,7 +264,7 @@ local function set_quickfix(lines, title, root)
   local items = M.parse_quickfix(lines)
 
   for _, item in ipairs(items) do
-    if root and not vim.fs.is_absolute(item.filename) then
+    if root and not is_absolute_path(item.filename) then
       item.filename = vim.fs.joinpath(root, item.filename)
     end
   end

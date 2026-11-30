@@ -200,6 +200,25 @@ T["quickfix"]["parses file line diagnostics without a column"] = function()
   })
 end
 
+T["quickfix"]["resolves relative paths from the project root"] = function()
+  local fe = require("fe")
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  fe.setup({ notifications = { enabled = false } })
+
+  fe.show_output({ "check" }, {
+    code = 1,
+    stdout = "src/main.lua:12:3: check failed",
+    stderr = "",
+  }, root)
+
+  local items = vim.fn.getqflist()
+  MiniTest.expect.equality(vim.fn.bufname(items[1].bufnr), vim.fs.joinpath(root, "src/main.lua"))
+  MiniTest.expect.equality(items[1].lnum, 12)
+  MiniTest.expect.equality(items[1].col, 3)
+  vim.fn.delete(root, "rf")
+end
+
 T["quickfix"]["ignores lines without a file location"] = function()
   local fe = require("fe")
   local items = fe.parse_quickfix({
@@ -240,11 +259,13 @@ T["workflows"]["stops after a failed step"] = function()
   MiniTest.expect.equality(seen, { { "build" } })
 end
 
-T["workflows"]["rejects invalid steps"] = function()
+T["workflows"]["rejects empty steps and non-string arguments"] = function()
   local fe = require("fe")
-  local ok = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local empty_step = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local invalid_argument = pcall(fe.setup, { workflows = { verify = { { "build", 42 } } } })
   fe.setup({})
-  MiniTest.expect.equality(ok, false)
+  MiniTest.expect.equality(empty_step, false)
+  MiniTest.expect.equality(invalid_argument, false)
 end
 
 return T
