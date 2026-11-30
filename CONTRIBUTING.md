@@ -20,6 +20,8 @@ The first test run bootstraps its test dependencies into `.tests/`.
 | `make format` | Format Lua files |
 | `make typecheck` | Run lua-language-server diagnostics |
 | `make check` | Run lint, typecheck, and tests |
+| `make dev` | Start a clean reproduction environment |
+| `make clean` | Remove local test and repro data |
 
 ## Changes
 
