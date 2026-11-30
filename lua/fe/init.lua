@@ -18,6 +18,8 @@ local defaults = {
 ---@type Fe.Config
 local config = vim.deepcopy(defaults)
 
+local output_buf ---@type integer?
+
 ---@param opts? table<string, any>
 function M.setup(opts)
   config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
@@ -55,23 +57,121 @@ function M.complete(lead, line)
   return matches
 end
 
+---@param args string[]
 ---@param result vim.SystemCompleted
-local function show_output(result)
-  local text = (result.stdout or "") .. (result.stderr or "")
-  if text == "" then
-    text = "Fe finished"
+---@return string[]
+function M.format_output(args, result)
+  local lines = {
+    "$ " .. table.concat(vim.list_extend({ config.executable }, args), " "),
+    "Exit code: " .. tostring(result.code or "unknown"),
+    "",
+  }
+
+  local stdout = result.stdout or ""
+  local stderr = result.stderr or ""
+
+  if stdout ~= "" then
+    table.insert(lines, "[stdout]")
+    vim.list_extend(lines, vim.split(stdout, "\n", { plain = true, trimempty = true }))
   end
 
+  if stderr ~= "" then
+    if stdout ~= "" then
+      table.insert(lines, "")
+    end
+    table.insert(lines, "[stderr]")
+    vim.list_extend(lines, vim.split(stderr, "\n", { plain = true, trimempty = true }))
+  end
+
+  if stdout == "" and stderr == "" then
+    table.insert(lines, "Fe finished with no output.")
+  end
+
+  return lines
+end
+
+---@param lines string[]
+---@return vim.quickfix.entry[]
+function M.parse_quickfix(lines)
+  local items = {}
+
+  for _, line in ipairs(lines) do
+    local filename, lnum, col, message = line:match("^(.-):(%d+):(%d+):%s*(.*)$")
+
+    if not filename then
+      filename, lnum, message = line:match("^(.-):(%d+):%s*(.*)$")
+      col = "1"
+    end
+
+    if filename and filename ~= "" and message and message ~= "" then
+      table.insert(items, {
+        filename = filename,
+        lnum = tonumber(lnum),
+        col = tonumber(col),
+        text = message,
+      })
+    end
+  end
+
+  return items
+end
+
+---@param lines string[]
+local function set_quickfix(lines, title)
+  local items = M.parse_quickfix(lines)
+  if #items > 0 then
+    vim.fn.setqflist({}, "r", {
+      title = title,
+      items = items,
+    })
+  end
+end
+
+---@return integer
+local function get_output_buffer()
+  if output_buf and vim.api.nvim_buf_is_valid(output_buf) then
+    return output_buf
+  end
+
+  local existing = vim.fn.bufnr("Fe Output")
+  if existing ~= -1 then
+    output_buf = existing
+    return output_buf
+  end
+
+  output_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(output_buf, "Fe Output")
+  vim.bo[output_buf].buftype = "nofile"
+  vim.bo[output_buf].bufhidden = "hide"
+  vim.bo[output_buf].swapfile = false
+  vim.bo[output_buf].filetype = "feoutput"
+
+  return output_buf
+end
+
+---@param args string[]
+---@param result vim.SystemCompleted
+function M.show_output(args, result)
+  local lines = M.format_output(args, result)
+
   if config.output == "buffer" then
-    local buf = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n", { plain = true }))
-    vim.bo[buf].filetype = "feoutput"
+    local buf = get_output_buffer()
+    vim.bo[buf].modifiable = true
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.bo[buf].modifiable = false
     vim.cmd("botright split")
     vim.api.nvim_win_set_buf(0, buf)
   else
-    vim.notify(text, result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
+    local message = table.concat(lines, "\n")
+    vim.notify(message, result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
   end
+
+  local diagnostic_lines = vim.split(
+    (result.stdout or "") .. "\n" .. (result.stderr or ""),
+    "\n",
+    { plain = true }
+  )
+  set_quickfix(diagnostic_lines, "Fe " .. table.concat(args, " "))
 end
 
 ---@param args string[]
@@ -92,9 +192,19 @@ function M.run(args)
 
   vim.system(argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
-      show_output(result)
+      M.show_output(args, result)
     end)
   end)
+end
+
+function M.open_output()
+  local buf = get_output_buffer()
+  vim.cmd("botright split")
+  vim.api.nvim_win_set_buf(0, buf)
+end
+
+function M.open_quickfix()
+  vim.cmd("copen")
 end
 
 return M
