@@ -46,3 +46,18 @@ vim.api.nvim_create_user_command("FeQuickfix", function()
 end, {
   desc = "Open Fe diagnostics in the quickfix list",
 })
+
+vim.api.nvim_create_user_command("FeWorkflow", function(opts)
+  require("fe").workflow(opts.args)
+end, {
+  nargs = 1,
+  complete = function(lead)
+    local matches = {}
+    for name in pairs(require("fe").config().workflows) do
+      if name:sub(1, #lead) == lead then table.insert(matches, name) end
+    end
+    table.sort(matches)
+    return matches
+  end,
+  desc = "Run a configured Fe workflow",
+})
