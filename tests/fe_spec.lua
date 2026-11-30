@@ -97,6 +97,32 @@ T["output"]["formats empty output without creating an empty section"] = function
   })
 end
 
+
+T["notifications"] = MiniTest.new_set()
+
+T["notifications"]["maps build and check results to notification events"] = function()
+  local fe = require("fe")
+  local event, message, level = fe.notification_for({ "build" }, {
+    code = 0,
+    stdout = "",
+    stderr = "",
+  })
+
+  MiniTest.expect.equality(event, "build_success")
+  MiniTest.expect.equality(message, "Build completed successfully")
+  MiniTest.expect.equality(level, vim.log.levels.INFO)
+
+  event, message, level = fe.notification_for({ "check" }, {
+    code = 1,
+    stdout = "",
+    stderr = "check failed",
+  })
+
+  MiniTest.expect.equality(event, "check_complete")
+  MiniTest.expect.equality(message, "Fe checks failed (exit 1)")
+  MiniTest.expect.equality(level, vim.log.levels.ERROR)
+end
+
 T["quickfix"] = MiniTest.new_set()
 
 T["quickfix"]["parses file line and column diagnostics"] = function()
