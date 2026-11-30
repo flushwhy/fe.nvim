@@ -1,0 +1,8 @@
+local fe = require("fe")
+fe.setup({ project_files = { "custom.yml" } })
+assert(#fe.config().project_files == 1)
+assert(fe.complete("ch", "Fe ch")[1] == "check")
+assert(#fe.complete("", "Fe build ") == 0)
+fe.setup({ completion = false })
+assert(#fe.complete("", "Fe ") == 0)
+print("command tests passed")
