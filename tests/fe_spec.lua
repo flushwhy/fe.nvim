@@ -123,6 +123,37 @@ T["notifications"]["maps build and check results to notification events"] = func
   MiniTest.expect.equality(level, vim.log.levels.ERROR)
 end
 
+
+T["custom commands"] = MiniTest.new_set()
+
+T["custom commands"]["registers a named Fe command with preset arguments"] = function()
+  local fe = require("fe")
+  fe.setup({})
+
+  fe.register_command("docs", { "check", "--docs" })
+
+  local commands = vim.api.nvim_get_commands({})
+  MiniTest.expect.no_equality(commands.FeDocs, nil)
+  MiniTest.expect.equality(fe.custom_commands(), {
+    docs = { "check", "--docs" },
+  })
+end
+
+T["custom commands"]["converts snake case names into readable command names"] = function()
+  local fe = require("fe")
+  MiniTest.expect.equality(fe.custom_command_name("check_docs"), "FeCheckDocs")
+end
+
+T["custom commands"]["rejects invalid names and arguments"] = function()
+  local fe = require("fe")
+  MiniTest.expect.error(function()
+    fe.register_command("bad-name", { "check" })
+  end)
+  MiniTest.expect.error(function()
+    fe.register_command("docs", { "check", 42 })
+  end)
+end
+
 T["quickfix"] = MiniTest.new_set()
 
 T["quickfix"]["parses file line and column diagnostics"] = function()
