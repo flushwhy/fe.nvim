@@ -5,6 +5,7 @@
 ---@field project_files string[]
 ---@field notifications Fe.Notifications
 ---@field commands table<string, string[]>
+---@field workflows table<string, string[][]>
 
 ---@class Fe.Notifications
 ---@field enabled boolean
@@ -20,6 +21,7 @@ local defaults = {
   output = "notify",
   project_files = { "fe.yml", ".fe.yaml" },
   commands = {},
+  workflows = {},
   notifications = {
     enabled = true,
     events = {
@@ -125,6 +127,21 @@ function M.setup(opts)
 end
 
 ---@return Fe.Config
+function M.workflow(name)
+  local steps = config.workflows[name]
+  if not steps then
+    vim.notify("Fe: unknown workflow: " .. tostring(name), vim.log.levels.ERROR)
+    return
+  end
+  local function next_step(index)
+    if not steps[index] then return end
+    M.run(steps[index], function(ok)
+      if ok then next_step(index + 1) end
+    end)
+  end
+  next_step(1)
+end
+
 function M.config()
   return vim.deepcopy(config)
 end
@@ -318,6 +335,7 @@ end
 ---@param result vim.SystemCompleted
 ---@param root? string
 function M.show_output(args, result, root)
+      if done then done(result.code == 0) end
   local lines = M.format_output(args, result)
   local buf = get_output_buffer()
 
@@ -345,15 +363,17 @@ function M.show_output(args, result, root)
 end
 
 ---@param args string[]
-function M.run(args)
+function M.run(args, done)
   local root = M.project_root()
   if not root then
     vim.notify("Fe: no project configuration found", vim.log.levels.ERROR)
+    if done then done(false) end
     return
   end
 
   if vim.fn.executable(config.executable) ~= 1 then
     vim.notify("Fe: executable not found: " .. config.executable, vim.log.levels.ERROR)
+    if done then done(false) end
     return
   end
 
@@ -372,6 +392,7 @@ function M.run(args)
 
   if not ok then
     vim.notify("Fe: could not start process: " .. tostring(err), vim.log.levels.ERROR)
+    if done then done(false) end
   end
 end
 
