@@ -130,13 +130,27 @@ T["custom commands"]["registers a named Fe command with preset arguments"] = fun
   local fe = require("fe")
   fe.setup({})
 
-  fe.register_command("docs", { "check", "--docs" })
+  fe.setup({
+    commands = {
+      docs = { "check", "--docs" },
+    },
+  })
 
   local commands = vim.api.nvim_get_commands({})
   MiniTest.expect.no_equality(commands.FeDocs, nil)
   MiniTest.expect.equality(fe.custom_commands(), {
     docs = { "check", "--docs" },
   })
+
+  local original_run = fe.run
+  local received
+  fe.run = function(args)
+    received = args
+  end
+  vim.api.nvim_cmd({ cmd = "FeDocs", args = { "--strict" } }, {})
+  fe.run = original_run
+
+  MiniTest.expect.equality(received, { "check", "--docs", "--strict" })
 end
 
 T["custom commands"]["converts snake case names into readable command names"] = function()
@@ -146,12 +160,10 @@ end
 
 T["custom commands"]["rejects invalid names and arguments"] = function()
   local fe = require("fe")
-  MiniTest.expect.error(function()
-    fe.register_command("bad-name", { "check" })
-  end)
-  MiniTest.expect.error(function()
-    fe.register_command("docs", { "check", 42 })
-  end)
+  local ok_name = pcall(fe.register_command, "bad-name", { "check" })
+  local ok_args = pcall(fe.register_command, "docs", { "check", 42 })
+  MiniTest.expect.equality(ok_name, false)
+  MiniTest.expect.equality(ok_args, false)
 end
 
 T["quickfix"] = MiniTest.new_set()
