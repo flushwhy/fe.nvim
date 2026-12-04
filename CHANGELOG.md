@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 (2026-12-04)
+
+
+### Features
+
+* add Fe action and output commands ([2c9a5c2](https://github.com/flushwhy/fe.nvim/commit/2c9a5c2053ea9748f878924483ac006abf99dcb7))
+* add reusable output buffer and quickfix parsing ([38b1ef5](https://github.com/flushwhy/fe.nvim/commit/38b1ef5d574489472d91a799617734d536a08e45))
+* read project status from Fe CLI ([#5](https://github.com/flushwhy/fe.nvim/issues/5)) ([4f98717](https://github.com/flushwhy/fe.nvim/commit/4f9871793568dd75976d49f717ef16b3d4002ab9))
+
+
+### Bug Fixes
+
+* resolve quickfix paths from project root ([4f687b1](https://github.com/flushwhy/fe.nvim/commit/4f687b1621a01da453ad7d05811533d7f572ec19))
+
+## Changelog
+
 ## Unreleased
 
 - Initial Fe Neovim integration.
