@@ -126,7 +126,6 @@ function M.setup(opts)
   end
 end
 
----@return Fe.Config
 function M.workflow(name)
   local steps = config.workflows[name]
   if not steps then
