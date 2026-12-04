@@ -405,13 +405,71 @@ function M.open_quickfix()
 end
 
 function M.info()
-  local root = M.project_root()
-  local executable = vim.fn.executable(config.executable) == 1 and "available" or "not found"
+  local root = M.project_root() or vim.fn.getcwd()
+  local argv = { config.executable, "project", "status", "--json" }
 
-  vim.notify(table.concat({
-    "Fe project: " .. (root or "not found"),
-    "Fe executable: " .. config.executable .. " (" .. executable .. ")",
-  }, "\n"), root and executable == "available" and vim.log.levels.INFO or vim.log.levels.WARN)
+  local ok, err = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
+    vim.schedule(function()
+      if result.code ~= 0 then
+        local message = vim.trim(result.stderr or "")
+        if message == "" then
+          message = "project status failed (exit " .. tostring(result.code) .. ")"
+        end
+        vim.notify("Fe: " .. message, vim.log.levels.ERROR)
+        return
+      end
+
+      local status, parse_err = M.parse_project_status(result.stdout or "")
+      if not status then
+        vim.notify("Fe: " .. parse_err, vim.log.levels.ERROR)
+        return
+      end
+
+      local project = status.project
+      local lines = {
+        "Fe version: " .. status.fe_version,
+        "Fe project: " .. (project.configured and project.root or "not found"),
+      }
+      if project.config_file ~= "" then
+        table.insert(lines, "Config: " .. project.config_file)
+      end
+
+      local level = project.configured and vim.log.levels.INFO or vim.log.levels.WARN
+      vim.notify(table.concat(lines, "\n"), level)
+    end)
+  end)
+
+  if not ok then
+    vim.notify("Fe: could not start project status: " .. tostring(err), vim.log.levels.ERROR)
+  end
+end
+
+
+---@param output string
+---@return table?, string?
+function M.parse_project_status(output)
+  local ok, status = pcall(vim.json.decode, output)
+  if not ok then
+    return nil, "Fe returned invalid project status JSON: " .. tostring(status)
+  end
+
+  if type(status) ~= "table" or status.schema_version ~= 1 then
+    return nil, "Fe returned an unsupported project status schema"
+  end
+
+  if type(status.fe_version) ~= "string" or type(status.project) ~= "table" then
+    return nil, "Fe returned an incomplete project status"
+  end
+
+  local project = status.project
+  if type(project.configured) ~= "boolean"
+    or type(project.root) ~= "string"
+    or type(project.config_file) ~= "string"
+  then
+    return nil, "Fe returned an invalid project status"
+  end
+
+  return status
 end
 
 return M

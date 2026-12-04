@@ -51,9 +51,11 @@ Shortcuts are also available:
 
 Both forms accept additional arguments, which are passed to Fe as separate arguments. The plugin does not invoke a shell.
 
-- `:Fe` or `:FeInfo` shows the detected project root and whether the Fe executable is available.
+- `:Fe` or `:FeInfo` asks Fe for project status using `fe project status --json`.
 - `:FeOutput` opens the latest command output.
 - `:FeQuickfix` opens diagnostics from the latest command in the quickfix window.
+
+Project status is provided by the Fe CLI, not re-detected independently by the plugin. Use a Fe CLI release that includes `fe project status --json`.
 
 Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. Notifications are configurable and use Neovim’s native `vim.notify` (so they also work with `nvim-notify` when it replaces `vim.notify`). Set `output = "buffer"` to open the output buffer automatically after each run; notification preferences are independent of output display.
 
