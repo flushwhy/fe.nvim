@@ -44,5 +44,9 @@ jobs:
         with:
           neovim: true
           version: ${{ matrix.nvim_version }}
+      - name: Install test build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libreadline-dev
       - name: Run tests
         run: make test
