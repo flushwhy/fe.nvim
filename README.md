@@ -51,11 +51,11 @@ Shortcuts are also available:
 
 Both forms accept additional arguments, which are passed to Fe as separate arguments. The plugin does not invoke a shell.
 
-- `:Fe` or `:FeInfo` asks Fe for project status using `fe project status --json`.
+- `:Fe` or `:FeInfo` runs `fe inspect` for the detected project (or the current directory).
 - `:FeOutput` opens the latest command output.
 - `:FeQuickfix` opens diagnostics from the latest command in the quickfix window.
 
-Fe is the source of truth for the reported project status. The plugin uses `project_files` to choose the working directory for the request. Use a Fe CLI release that includes `fe project status --json`.
+Fe is the source of truth for the inspection output. The plugin uses `project_files` to choose the project root; when no Fe config is found, it inspects the current directory. This works with the stable Fe CLI inspection command and does not require a special JSON-only CLI build.
 
 Fe runs asynchronously. Complete stdout and stderr are always saved in the reusable `Fe Output` buffer. Notifications are configurable and use Neovim’s native `vim.notify` (so they also work with `nvim-notify` when it replaces `vim.notify`). Set `output = "buffer"` to open the output buffer automatically after each run; notification preferences are independent of output display.
 

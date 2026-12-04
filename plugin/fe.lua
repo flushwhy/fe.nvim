@@ -32,7 +32,7 @@ end
 vim.api.nvim_create_user_command("FeInfo", function()
   require("fe").info()
 end, {
-  desc = "Show Fe project and executable information",
+  desc = "Inspect the current Fe project",
 })
 
 vim.api.nvim_create_user_command("FeOutput", function()

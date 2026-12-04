@@ -246,45 +246,9 @@ T["workflows"]["rejects empty steps and non-string arguments"] = function()
   MiniTest.expect.equality(invalid_argument, false)
 end
 
-T["project status"] = MiniTest.new_set()
+T["project info"] = MiniTest.new_set()
 
-T["project status"]["parses the Fe CLI status contract"] = function()
-  local fe = require("fe")
-  local status, err = fe.parse_project_status([[{
-    "schema_version": 1,
-    "fe_version": "1.2.3",
-    "project": {
-      "configured": true,
-      "root": "/work/game",
-      "config_file": "/work/game/.fe.yaml"
-    }
-  }]])
-
-  MiniTest.expect.equality(err, nil)
-  MiniTest.expect.equality(status, {
-    schema_version = 1,
-    fe_version = "1.2.3",
-    project = {
-      configured = true,
-      root = "/work/game",
-      config_file = "/work/game/.fe.yaml",
-    },
-  })
-end
-
-T["project status"]["rejects unsupported schema versions"] = function()
-  local fe = require("fe")
-  local status, err = fe.parse_project_status([[{
-    "schema_version": 2,
-    "fe_version": "1.2.3",
-    "project": { "configured": false, "root": "", "config_file": "" }
-  }]])
-
-  MiniTest.expect.equality(status, nil)
-  MiniTest.expect.no_equality(err, nil)
-end
-
-T["project status"]["info asks Fe for machine-readable project status"] = function()
+T["project info"]["uses Fe inspect for project information"] = function()
   local fe = require("fe")
   fe.setup({ executable = "fe-test" })
 
@@ -304,17 +268,9 @@ T["project status"]["info asks Fe for machine-readable project status"] = functi
   fe.project_root = original_project_root
   fe.setup({})
 
-  MiniTest.expect.equality(received.argv, { "fe-test", "project", "status", "--json" })
+  MiniTest.expect.equality(received.argv, { "fe-test", "inspect", "/work/game" })
   MiniTest.expect.equality(received.opts.cwd, "/work/game")
   MiniTest.expect.equality(received.opts.text, true)
-end
-
-T["project status"]["rejects malformed JSON"] = function()
-  local fe = require("fe")
-  local status, err = fe.parse_project_status("{not json")
-
-  MiniTest.expect.equality(status, nil)
-  MiniTest.expect.no_equality(err, nil)
 end
 
 return T
