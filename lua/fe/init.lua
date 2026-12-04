@@ -41,7 +41,6 @@ local config = vim.deepcopy(defaults)
 local output_buf ---@type integer?
 local custom_commands = {}
 
-
 ---@param name string
 ---@return string
 function M.custom_command_name(name)
@@ -60,7 +59,10 @@ end
 ---@param name string
 ---@param args string[]
 function M.register_command(name, args)
-  assert(type(name) == "string" and name:match("^[%a][%w_]*$"), "fe.nvim: custom command names must start with a letter and contain only letters, numbers, or underscores")
+  assert(
+    type(name) == "string" and name:match("^[%a][%w_]*$"),
+    "fe.nvim: custom command names must start with a letter and contain only letters, numbers, or underscores"
+  )
   assert(type(args) == "table", "fe.nvim: custom command arguments must be a list of strings")
 
   for _, arg in ipairs(args) do
@@ -106,6 +108,22 @@ local function register_configured_commands(commands)
   end
 end
 
+local function validate_workflows(workflows)
+  assert(type(workflows) == "table", "fe.nvim: workflows must be a table")
+
+  for name, steps in pairs(workflows) do
+    assert(type(name) == "string" and name ~= "", "fe.nvim: workflow names must be non-empty strings")
+    assert(type(steps) == "table", "fe.nvim: workflow steps must be a list")
+
+    for _, args in ipairs(steps) do
+      assert(type(args) == "table" and #args > 0, "fe.nvim: workflow steps must be non-empty argument lists")
+      for _, arg in ipairs(args) do
+        assert(type(arg) == "string", "fe.nvim: workflow arguments must be strings")
+      end
+    end
+  end
+end
+
 ---@param opts? table<string, any>
 function M.setup(opts)
   config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
@@ -115,18 +133,21 @@ function M.setup(opts)
     config.project_files = vim.deepcopy(opts.project_files)
   end
 
-  assert(type(config.executable) == "string" and config.executable ~= "", "fe.nvim: executable must be a non-empty string")
+  assert(
+    type(config.executable) == "string" and config.executable ~= "",
+    "fe.nvim: executable must be a non-empty string"
+  )
   assert(config.output == "notify" or config.output == "buffer", 'fe.nvim: output must be "notify" or "buffer"')
   assert(type(config.project_files) == "table", "fe.nvim: project_files must be a list of filenames")
   assert(type(config.notifications) == "table", "fe.nvim: notifications must be a table")
   assert(type(config.notifications.enabled) == "boolean", "fe.nvim: notifications.enabled must be a boolean")
   assert(type(config.notifications.events) == "table", "fe.nvim: notifications.events must be a table")
+  validate_workflows(config.workflows)
   if opts and opts.commands then
     register_configured_commands(opts.commands)
   end
 end
 
----@return Fe.Config
 function M.workflow(name)
   local steps = config.workflows[name]
   if not steps then
@@ -134,9 +155,13 @@ function M.workflow(name)
     return
   end
   local function next_step(index)
-    if not steps[index] then return end
+    if not steps[index] then
+      return
+    end
     M.run(steps[index], function(ok)
-      if ok then next_step(index + 1) end
+      if ok then
+        next_step(index + 1)
+      end
     end)
   end
   next_step(1)
@@ -343,11 +368,7 @@ function M.show_output(args, result, root)
   vim.bo[buf].modifiable = false
 
   local title = "Fe " .. table.concat(args, " ")
-  local diagnostic_lines = vim.split(
-    (result.stdout or "") .. "\n" .. (result.stderr or ""),
-    "\n",
-    { plain = true }
-  )
+  local diagnostic_lines = vim.split((result.stdout or "") .. "\n" .. (result.stderr or ""), "\n", { plain = true })
   set_quickfix(diagnostic_lines, title, root)
 
   if config.output == "buffer" then
@@ -366,13 +387,17 @@ function M.run(args, done)
   local root = M.project_root()
   if not root then
     vim.notify("Fe: no project configuration found", vim.log.levels.ERROR)
-    if done then done(false) end
+    if done then
+      done(false)
+    end
     return
   end
 
   if vim.fn.executable(config.executable) ~= 1 then
     vim.notify("Fe: executable not found: " .. config.executable, vim.log.levels.ERROR)
-    if done then done(false) end
+    if done then
+      done(false)
+    end
     return
   end
 
@@ -386,13 +411,17 @@ function M.run(args, done)
   local ok, err = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
       M.show_output(args, result, root)
-      if done then done(result.code == 0) end
+      if done then
+        done(result.code == 0)
+      end
     end)
   end)
 
   if not ok then
     vim.notify("Fe: could not start process: " .. tostring(err), vim.log.levels.ERROR)
-    if done then done(false) end
+    if done then
+      done(false)
+    end
   end
 end
 
@@ -405,13 +434,71 @@ function M.open_quickfix()
 end
 
 function M.info()
-  local root = M.project_root()
-  local executable = vim.fn.executable(config.executable) == 1 and "available" or "not found"
+  local root = M.project_root() or vim.fn.getcwd()
+  local argv = { config.executable, "project", "status", "--json" }
 
-  vim.notify(table.concat({
-    "Fe project: " .. (root or "not found"),
-    "Fe executable: " .. config.executable .. " (" .. executable .. ")",
-  }, "\n"), root and executable == "available" and vim.log.levels.INFO or vim.log.levels.WARN)
+  local ok, err = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
+    vim.schedule(function()
+      if result.code ~= 0 then
+        local message = vim.trim(result.stderr or "")
+        if message == "" then
+          message = "project status failed (exit " .. tostring(result.code) .. ")"
+        end
+        vim.notify("Fe: " .. message, vim.log.levels.ERROR)
+        return
+      end
+
+      local status, parse_err = M.parse_project_status(result.stdout or "")
+      if not status then
+        vim.notify("Fe: " .. parse_err, vim.log.levels.ERROR)
+        return
+      end
+
+      local project = status.project
+      local lines = {
+        "Fe version: " .. status.fe_version,
+        "Fe project: " .. (project.configured and project.root or "not found"),
+      }
+      if project.config_file ~= "" then
+        table.insert(lines, "Config: " .. project.config_file)
+      end
+
+      local level = project.configured and vim.log.levels.INFO or vim.log.levels.WARN
+      vim.notify(table.concat(lines, "\n"), level)
+    end)
+  end)
+
+  if not ok then
+    vim.notify("Fe: could not start project status: " .. tostring(err), vim.log.levels.ERROR)
+  end
+end
+
+---@param output string
+---@return table?, string?
+function M.parse_project_status(output)
+  local ok, status = pcall(vim.json.decode, output)
+  if not ok then
+    return nil, "Fe returned invalid project status JSON: " .. tostring(status)
+  end
+
+  if type(status) ~= "table" or status.schema_version ~= 1 then
+    return nil, "Fe returned an unsupported project status schema"
+  end
+
+  if type(status.fe_version) ~= "string" or type(status.project) ~= "table" then
+    return nil, "Fe returned an incomplete project status"
+  end
+
+  local project = status.project
+  if
+    type(project.configured) ~= "boolean"
+    or type(project.root) ~= "string"
+    or type(project.config_file) ~= "string"
+  then
+    return nil, "Fe returned an invalid project status"
+  end
+
+  return status
 end
 
 return M
