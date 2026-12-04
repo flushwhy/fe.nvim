@@ -54,7 +54,9 @@ end, {
   complete = function(lead)
     local matches = {}
     for name in pairs(require("fe").config().workflows) do
-      if name:sub(1, #lead) == lead then table.insert(matches, name) end
+      if name:sub(1, #lead) == lead then
+        table.insert(matches, name)
+      end
     end
     table.sort(matches)
     return matches

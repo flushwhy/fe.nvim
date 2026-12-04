@@ -58,7 +58,6 @@ T["completion"]["can be disabled"] = function()
   fe.setup({})
 end
 
-
 T["output"] = MiniTest.new_set()
 
 T["output"]["formats stdout and stderr with the command and exit status"] = function()
@@ -97,7 +96,6 @@ T["output"]["formats empty output without creating an empty section"] = function
   })
 end
 
-
 T["notifications"] = MiniTest.new_set()
 
 T["notifications"]["maps build and check results to notification events"] = function()
@@ -122,7 +120,6 @@ T["notifications"]["maps build and check results to notification events"] = func
   MiniTest.expect.equality(message, "Fe checks failed (exit 1)")
   MiniTest.expect.equality(level, vim.log.levels.ERROR)
 end
-
 
 T["custom commands"] = MiniTest.new_set()
 
@@ -240,11 +237,13 @@ T["workflows"]["stops after a failed step"] = function()
   MiniTest.expect.equality(seen, { { "build" } })
 end
 
-T["workflows"]["rejects invalid steps"] = function()
+T["workflows"]["rejects empty steps and non-string arguments"] = function()
   local fe = require("fe")
-  local ok = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local empty_step = pcall(fe.setup, { workflows = { verify = { {} } } })
+  local invalid_argument = pcall(fe.setup, { workflows = { verify = { { "build", 42 } } } })
   fe.setup({})
-  MiniTest.expect.equality(ok, false)
+  MiniTest.expect.equality(empty_step, false)
+  MiniTest.expect.equality(invalid_argument, false)
 end
 
 T["project status"] = MiniTest.new_set()
