@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/flushwhy/fe.nvim/compare/v1.0.0...v1.0.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* use supported Fe inspect command for project info ([#8](https://github.com/flushwhy/fe.nvim/issues/8)) ([10e2827](https://github.com/flushwhy/fe.nvim/commit/10e282733ad3ad0bbbfabb6acae5c0f8eb6ebf06))
+
 ## 1.0.0 (2026-12-04)
 
 
